@@ -183,3 +183,16 @@ tests/                 测试
 ```
 
 全部数据为虚构，不含任何真实客户名称或真实个人信息。
+
+## 自检原始输出（随仓库提交）
+
+以下文件随代码提交在 `docs/checks/`，克隆后在本地直接可读，无需访问任何外部站点：
+
+- `docs/checks/pytest-full.log`
+- `docs/checks/clean-clone.log`
+- `docs/checks/alembic-upgrade.log`
+- `docs/checks/schema-postgres.log`
+- `docs/checks/scan-hygiene.log`
+- `docs/checks/anonymous-read.log`
+
+其中 `pytest-full.log` 为 32 条用例的全量运行尾部输出（PYTEST_EXIT=0），`clean-clone.log` 为本地克隆与匿名克隆各一次的复跑结果，`alembic-upgrade.log` 为全新空库上的 upgrade 过程（退出码 0），`schema-postgres.log` 由 `app/models.py` 与 `migrations/versions/0001_initial_kb.py` 的结构行生成（四表字段、外键、索引与 vector 列），`scan-hygiene.log` 为 `scripts/scan_hygiene.py` 的输出（FILES=40 HITS=0），`anonymous-read.log` 为不带凭据读取仓库与源码正文的实测响应。

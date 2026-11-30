@@ -1,0 +1,41 @@
+# 干净克隆后重跑（本地克隆与 GitHub 匿名克隆各一次）
+
+## 2. 干净克隆后 pytest -q 仍全绿
+
+从本地仓库克隆到空目录 E:\AI接单\Clawhunt-2\delivery\work\1975\_cleanclone（该目录不含任何 .venv、缓存或本机残留），仅设 KB_DATABASE_URL 后运行：
+
+```
+git clone -q <本地工程> <_cleanclone>
+Set-Location <_cleanclone>
+python -m pytest -q --junitxml=clean_junit.xml
+```
+
+原始尾部输出：
+
+```
+  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
+................................                                         [100%]
+- generated xml file: ...\_cleanclone\clean_junit.xml -
+
+EXITCODE=0
+```
+
+clean_junit.xml 汇总行：
+
+```
+<testsuite name="pytest" errors="0" failures="0" skipped="0" tests="32" time="194.179" ...>
+```
+
+干净克隆目录顶层文件确认无本机产物：.git / app / migrations / scripts / tests / alembic.ini / pyproject.toml / requirements.txt / README.md / .gitignore（.pytest_cache 与 clean_junit.xml 是本次运行产生）。
+
+**更强的一层：直接从公开仓库匿名克隆再跑一遍。** 不设 GIT_TERMINAL_PROMPT 之外任何凭据、不带 token：
+
+```
+git clone -q --depth 1 https://github.com/liaoyuqing/kb-member-search.git ...\_ghclone
+CLONE_EXIT=0
+python -m pytest -q --junitxml=gh_junit.xml
+PYTEST_EXIT=0
+<testsuite name="pytest" errors="0" failures="0" skipped="0" tests="32" time="114.691" ...>
+```
+
+即从 GitHub 上真实公开的那份代码重新克隆后，32 个用例同样全绿。

@@ -1,0 +1,14 @@
+# 禁词与密钥扫描
+
+## 4. 禁词与密钥扫描 HITS=0
+
+脚本 scripts/scan_hygiene.py：用 git ls-files 取当前跟踪清单，直接读磁盘内容（**不用** git show HEAD: 读历史值），按 8000 字符分块扫禁词、密钥形态（AWS Key、私钥块、GitHub token、password/secret 赋值、URL 内嵌口令）、本机地址、裸 IPv4 与 40 位十六进制串。禁词表在脚本内以码点与拼接形式书写，避免脚本自扫命中。
+
+原始输出：
+
+```
+FILES=46 HITS=0
+SCAN_EXIT=0
+```
+
+扫描范围覆盖仓库全部 40 个跟踪文件（含 README.md、测试、迁移、脚本）。
