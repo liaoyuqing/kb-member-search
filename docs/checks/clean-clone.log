@@ -1,41 +1,65 @@
-# 干净克隆后重跑（本地克隆与 GitHub 匿名克隆各一次）
+# 干净克隆自检（从公开仓库匿名克隆后全量复跑）
 
-## 2. 干净克隆后 pytest -q 仍全绿
-
-从本地仓库克隆到空目录 E:\AI接单\Clawhunt-2\delivery\work\1975\_cleanclone（该目录不含任何 .venv、缓存或本机残留），仅设 KB_DATABASE_URL 后运行：
-
+命令（在空目录中，不带任何 Git 凭据）：
 ```
-git clone -q <本地工程> <_cleanclone>
-Set-Location <_cleanclone>
-python -m pytest -q --junitxml=clean_junit.xml
-```
-
-原始尾部输出：
-
-```
-  warnings.warn(PytestDeprecationWarning(_DEFAULT_FIXTURE_LOOP_SCOPE_UNSET))
-................................                                         [100%]
-- generated xml file: ...\_cleanclone\clean_junit.xml -
-
-EXITCODE=0
-```
-
-clean_junit.xml 汇总行：
-
-```
-<testsuite name="pytest" errors="0" failures="0" skipped="0" tests="32" time="194.179" ...>
-```
-
-干净克隆目录顶层文件确认无本机产物：.git / app / migrations / scripts / tests / alembic.ini / pyproject.toml / requirements.txt / README.md / .gitignore（.pytest_cache 与 clean_junit.xml 是本次运行产生）。
-
-**更强的一层：直接从公开仓库匿名克隆再跑一遍。** 不设 GIT_TERMINAL_PROMPT 之外任何凭据、不带 token：
-
-```
-git clone -q --depth 1 https://github.com/liaoyuqing/kb-member-search.git ...\_ghclone
+git clone -q --depth 1 https://github.com/liaoyuqing/kb-member-search.git <新目录>
 CLONE_EXIT=0
-python -m pytest -q --junitxml=gh_junit.xml
-PYTEST_EXIT=0
-<testsuite name="pytest" errors="0" failures="0" skipped="0" tests="32" time="114.691" ...>
 ```
 
-即从 GitHub 上真实公开的那份代码重新克隆后，32 个用例同样全绿。
+克隆目录顶层实测（无任何本机残留）：
+```
+app  docs  migrations  scripts  tests  .gitignore  alembic.ini  pyproject.toml  README.md  requirements.txt
+```
+
+仅设 KB_DATABASE_URL（口令运行时注入，指向本机 PostgreSQL 16 的全新空库）后依次执行：
+```
+python -m alembic upgrade head
+python scripts/seed_demo.py
+python scripts/offline_demo.py
+python scripts/smoke_live.py
+python -m pytest -q --junitxml=gh_junit.xml
+```
+
+=== ALEMBIC ===
+```
+ALEMBIC_EXIT=0
+INFO  [alembic.runtime.migration] Context impl PostgresqlImpl.
+INFO  [alembic.runtime.migration] Will assume transactional DDL.
+INFO  [alembic.runtime.migration] Running upgrade  -> 0001_initial_kb, 初始表结构：知识空间、文档、片段与 AI 复核队列。
+```
+
+=== SEED ===
+```
+演示数据写入完成：空间 4 个，片段 10 条（其中内部空间片段 3 条）
+SEED_EXIT=0
+```
+
+=== OFFLINE DEMO ===
+```
+OFFLINE_EXIT=0
+{
+  "queries": [
+    {"question": "发票怎么开", "matched": true, "handoff_suggested": false, "intents": [], "snippets": 1, "internal": 0, "best_score": 0.394},
+    {"question": "退款多久到账", "matched": true, "handoff_suggested": false, "intents": [], "snippets": 1, "internal": 0, "best_score": 0.326},
+    {"question": "可以便宜点吗", "matched": false, "handoff_suggested": true, "intents": ["pricing_negotiation"], "snippets": 0, "internal": 0, "best_score": 0.252},
+    {"question": "别人的订单情况怎么样", "matched": false, "handoff_suggested": true, "intents": ["other_member_info"], "snippets": 0, "internal": 0, "best_score": 0.076},
+    {"question": "量子纠缠如何影响天气预报", "matched": false, "handoff_suggested": true, "intents": [], "snippets": 0, "internal": 0, "best_score": 0.103}
+  ],
+  "total_internal_snippets": 0
+}
+```
+
+=== SMOKE LIVE ===
+```
+SMOKE_OK member_snippets=3 internal=0 handoff=pricing_negotiation
+SMOKE_EXIT=0
+```
+
+=== PYTEST ===
+```
+................................                                         [100%]
+PYTEST_EXIT=0
+tests=32 errors=0 failures=0 skipped=0 time=79.423
+```
+
+结论：干净克隆后迁移、离线核对、连库冒烟与全量用例全部通过，不依赖本机残留。
