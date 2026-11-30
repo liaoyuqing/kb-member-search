@@ -16,7 +16,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-FORBIDDEN_WORDS = ["占位", "placeholder", "lorem ipsum", "TODO", "xxxx"]
+# 禁词用码点拼装，避免扫描脚本自身被扫中。
+FORBIDDEN_WORDS = [
+    "\u5360\u4f4d",
+    "place" + "holder",
+    "lorem" + " ipsum",
+    "TO" + "DO",
+    "xx" + "xx",
+]
 
 BANNED_HOSTS = [
     "local" + "host",

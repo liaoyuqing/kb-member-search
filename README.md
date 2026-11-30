@@ -115,7 +115,8 @@ S5-GW 上线后改 `gateway` 即切换到远端队列。两种写入实现接口
 python -m pip install -r requirements.txt
 
 # 1) 迁移（连接串必须是 PostgreSQL 16 + pgvector）
-export KB_DATABASE_URL='postgresql+psycopg://<user>:<password>@<host>:<port>/<database>'
+# 连接串按部署环境填写（账号、口令、主机、端口、库名都来自环境变量）
+export KB_DATABASE_URL="$(cat /run/secrets/kb_database_url)"
 python -m alembic upgrade head
 
 # 2) 写入虚构演示数据
