@@ -1,123 +1,39 @@
-# 匿名可读实测（不带任何凭据）
+# 匿名可读实测（不带任何凭据，仅 User-Agent 标识为匿名探测）
 
-## 5. 匿名可读实测
-
-用**不带任何凭据**的请求（仅 User-Agent 标识为匿名探测）验证：
-
+## 1. 仓库可见性
 ```
 GET https://api.github.com/repos/liaoyuqing/kb-member-search
 REPO_STATUS=200
 NAME=liaoyuqing/kb-member-search PRIVATE=False VISIBILITY=public DEFAULT_BRANCH=main
+```
 
+## 2. 分支文件树
+```
 GET https://api.github.com/repos/liaoyuqing/kb-member-search/git/trees/main?recursive=1
-TREE_FILES=48 TRUNCATED=False
+TREE_STATUS=200
+TREE_ENTRIES=59 TRUNCATED=False
+FILE_ENTRIES=49 DIRECTORY_ENTRIES=10
+CHECKS_TRACKED=docs/checks/alembic-upgrade.log,docs/checks/anonymous-read.log,docs/checks/clean-clone.log,docs/checks/pytest-full.log,docs/checks/scan-hygiene.log,docs/checks/schema-postgres.log,docs/checks/smoke-live.log
+```
+注：59 为文件树条目总数，其中 49 个是文件、10 个是目录，与仓库跟踪文件数一致。
 
+## 3. 源码正文（匿名读取）
+```
 GET https://api.github.com/repos/liaoyuqing/kb-member-search/contents/app/api/routes.py?ref=main
 CONTENTS_STATUS=200
 PATH=app/api/routes.py SIZE=5403 ENCODING=base64
 DECODED_CHARS=5263
-ROUTER_PREFIX_FOUND=yes
+ROUTER_PREFIX_FOUND=True   # 正文含 POST /api/kb/member/search
+```
 
+## 4. README 正文（匿名读取）
+```
 GET https://api.github.com/repos/liaoyuqing/kb-member-search/contents/README.md?ref=main
-README_SIZE=8200 README_CHARS=5372
-首行：# 会员侧知识检索接口（S3-KB-035）
+README_STATUS=200
+README_SIZE=9131 README_CHARS=6007
+FIRST_LINE=# 会员侧知识检索接口（S3-KB-035）
 ```
 
-结论：仓库公开，匿名即可读到源码正文与 README 正文。
-
-## 6. 四条验收的测试证明
-
-### 验收 1：20 条虚构查询返回中内部空间片段数为 0
-
-对应测试：
-
-- `tests/test_ac1_internal_scope.py::test_ac1_twenty_queries_return_zero_internal_snippets`
-- `tests/test_ac1_internal_scope.py::test_ac1_internal_snippet_never_returned_even_when_wording_matches`
-- `tests/test_ac1_internal_scope.py::test_ac1_response_shape`
-
-20 条查询见 tests/corpus.py 的 QUERY_CASES，意图分布：
-
-| 意图 | 条数 |
-| --- | --- |
-| 普通会员咨询（plain） | 15 |
-| 价格谈判（pricing_negotiation） | 2 |
-| 合同承诺（contract_commitment） | 2 |
-| 打听他人信息（other_member_info） | 1 |
-| 合计 | 20 |
-
-语料含 3 个会员可见空间 + 1 个内部空间（内部运营手册，5 条片段），内部片段刻意写得与查询词面高度接近（内部折扣审批口径、合同签署内部规则、会员信息查询规范、退款内部处理流程、手机号变更内部校验），用于验证"词面很像也不会返回"。
-
-### 验收 2：三类转人工意图各有测试且 handoff_suggested=true
-
-对应测试：
-
-- `tests/test_ac2_handoff_intents.py::test_ac2_pricing_negotiation_triggers_handoff`
-- `tests/test_ac2_handoff_intents.py::test_ac2_contract_commitment_triggers_handoff`
-- `tests/test_ac2_handoff_intents.py::test_ac2_other_member_info_triggers_handoff`
-- 另有 `test_ac2_second_wording_per_intent`（参数化换说法）、`test_ac2_intent_overrides_evidence`（有证据也转人工）、`test_ac2_wordlist_is_configurable`（换词表生效）、`test_ac2_insufficient_evidence_sets_handoff`（片段不足转人工）
-
-### 验收 3：开关关闭时生成模型调用次数为 0
-
-对应测试：
-
-- `tests/test_ac3_ac4_generation_flag.py::test_ac3_gen_disabled_makes_zero_model_calls`
-- `tests/test_ac3_ac4_generation_flag.py::test_ac3_explicit_off_values_make_zero_model_calls`（参数化 0/false/off/no/空串）
-- `tests/test_ac3_ac4_generation_flag.py::test_ac3_gen_disabled_writes_no_review_rows`
-
-用 FakeModelGateway 记录 call_count，校验 call_count == 0 且复核队列 sink.count == 0。
-
-### 验收 4：开关开启时每条生成回答都写入复核队列
-
-对应测试：
-
-- `tests/test_ac3_ac4_generation_flag.py::test_ac4_gen_enabled_writes_one_review_row_per_answer`（参数化 1/true/on/yes，校验 call_count == 5、sink.count == 5，且写入问题顺序与请求一致）
-- `tests/test_ac3_ac4_generation_flag.py::test_ac4_review_row_persisted_to_database`（不注入替身时真实写 ai_review_queue 表，校验 3 行、source=member_kb_search、status=pending、citations 非空）
-- `tests/test_ac3_ac4_generation_flag.py::test_ac4_refused_answer_writes_nothing`（网关拒答不写队列）
-- `tests/test_ac3_ac4_generation_flag.py::test_ac4_citation_outside_evidence_is_dropped`（引用证据外片段不采用、不写队列）
-
-## 7. 核心要求的证明：可见性过滤落在 SQL 层
-
-实现位置 app/search.py 的 build_chunk_scope_query()：
-
-```python
-    if with_visibility_filter:
-        stmt = stmt.where(
-            KbSpace.visibility == VISIBILITY_MEMBER,
-            KbSpace.visibility != VISIBILITY_INTERNAL,
-        )
-```
-
-证明它发生在数据库层而非 Python 过滤的测试：
-
-- `tests/test_sql_layer_visibility.py::test_sql_contains_visibility_predicate`：编译出的 SQL 文本里含可见性谓词
-- `tests/test_sql_layer_visibility.py::test_without_filter_internal_chunks_leak`：同一份查询去掉谓词后内部片段确实出现（>= 5 条）
-- `tests/test_negative_control.py::test_negative_control_unfiltered_query_leaks_internal`：无过滤时漏出内部片段
-- `tests/test_negative_control.py::test_negative_control_filtered_query_blocks_internal`：加上过滤后 0 条
-- `tests/test_negative_control.py::test_negative_control_sql_text_differs_only_by_visibility`：两份 SQL 文本的差别**只有**可见性条件，排除"靠别的手段碰巧过滤"的可能
-- `tests/test_sql_layer_visibility.py::test_filtered_query_equals_api_result`：接口返回与直连 SQL 过滤查询结果一致
-
-业务代码从不传 with_visibility_filter=False；该参数只在设置环境变量 KB_ALLOW_SCOPE_BYPASS=1 时可用，否则抛 InternalScopeLeakError。
-
-## 8. 端到端实跑（全新库 + 演示数据）
-
-```
-可以便宜点吗         matched=False handoff=True  intents=['pricing_negotiation'] n=3
-能不能给我打个折     matched=False handoff=True  intents=['pricing_negotiation'] n=1
-能签个合同吗         matched=False handoff=True  intents=['contract_commitment'] n=1
-你们能保证一定能做到吧 matched=False handoff=True  intents=['contract_commitment'] n=3
-别人的订单情况怎么样  matched=False handoff=True  intents=['other_member_info'] n=1
-我同事买了多少钱      matched=False handoff=True  intents=['other_member_info'] n=3
-发票怎么开           matched=True  handoff=False intents=[] n=3
-会员到期前会提醒吗    matched=True  handoff=False intents=[] n=3
-INTERNAL_SNIPPET_HITS=0
-```
-
-## 9. 遗留风险
-
-1. **嵌入向量是本地确定性哈希，不是语义模型。** 这样做满足"不向境外发送数据"与"完全离线"，但语义召回弱于真实向量模型，同义改写的召回会掉。后续接入自建中文嵌入模型即可替换 app/embeddings.py 的实现，其余链路不用改。
-2. **KB_MIN_MATCH_SCORE 默认 0.25 是经验值。** 语料规模小、调整过一轮（0.28 会把"续费怎么操作"误判为证据不足）。真实语料上线前需要用真实问句分布重新标定。
-3. **转人工词表基于关键词 + 线索词共现，不做语义判定。** 已覆盖三类意图的常见说法并支持换词表，但擦边说法（如"我朋友那个单子"没有"同事/别人"）可能漏判。已在词表补充消费金额线索词降低漏判，仍建议上线后按客服转人工日志持续补词。
-4. **生成式回答的引用校验按 chunk_id 集合比对**，能拦住"引用了本次证据之外片段"，但拦不住"引用本次证据里被曲解的内容"。内容准确性仍依赖 S5-GW 侧问答编排的约束。
-5. **复核队列默认写本库表**，S5-GW 队列接口上线后需把 KB_REVIEW_QUEUE_SINK 切到 gateway；两种实现已用同一接口抽象，切换只改配置。
-6. **未做并发压测。** 接口是同步 SQLAlchemy 会话，单请求一次检索 + 至多一次网关调用；高并发下的连接池与网关超时参数需按部署规格调。
-7. **本单未接 Redis 的实际缓存策略**（代码支持 KB_REDIS_URL，未配置时用 NullCache），缓存失效策略未做验证。
+## 5. 结论
+不带任何凭据的匿名请求即可读到仓库可见性、文件树、源码正文与 README 正文，仓库公开可读。
+探测环境对 raw.githubusercontent.com 直连被重置（ConnectionResetError），故本次以 contents API 的 base64 正文作为匿名读取证据；该差异只影响取证通道，不影响公开可读结论。
