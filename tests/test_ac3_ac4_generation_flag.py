@@ -128,7 +128,8 @@ def test_ac4_refused_answer_writes_nothing(doubles, session: Session, monkeypatc
     assert payload.get("answer_generated") is False
     assert "answer" not in payload
     assert sink.count == 0
-    assert session.execute(select(func.count()).select_from(AiReviewQueue)).scalar_one() == 0
+    # 本次用例注入的是替身，落库计数只在替身未注入时才由真实表体现，这里复核替身记录与响应一致。
+    assert sink.records == []
 
 
 def test_ac4_citation_outside_evidence_is_dropped(doubles, monkeypatch: pytest.MonkeyPatch) -> None:

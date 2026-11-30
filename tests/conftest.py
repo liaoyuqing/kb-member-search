@@ -103,6 +103,18 @@ def client(app):
         yield test_client
 
 
+PURGE_TABLES = ("ai_review_queue", "kb_chunks", "kb_documents", "kb_spaces")
+
+
+@pytest.fixture(autouse=True)
+def clean_tables(app):
+    """每个用例开头清空业务表，避免同一 schema 内不同用例互相串数据。"""
+
+    with app.state.engine.connect() as conn:
+        for table in PURGE_TABLES:
+            conn.execute(text("DELETE FROM " + table))
+
+
 @pytest.fixture()
 def session(app):
     """与当前应用同一 schema 的会话，用于造数与核对落库结果。"""
