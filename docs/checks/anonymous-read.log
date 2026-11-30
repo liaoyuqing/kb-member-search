@@ -11,11 +11,11 @@ NAME=liaoyuqing/kb-member-search PRIVATE=False VISIBILITY=public DEFAULT_BRANCH=
 ```
 GET https://api.github.com/repos/liaoyuqing/kb-member-search/git/trees/main?recursive=1
 TREE_STATUS=200
-TREE_ENTRIES=59 TRUNCATED=False
-FILE_ENTRIES=49 DIRECTORY_ENTRIES=10
-CHECKS_TRACKED=docs/checks/alembic-upgrade.log,docs/checks/anonymous-read.log,docs/checks/clean-clone.log,docs/checks/pytest-full.log,docs/checks/scan-hygiene.log,docs/checks/schema-postgres.log,docs/checks/smoke-live.log
+TREE_ENTRIES=61 TRUNCATED=False
+FILE_ENTRIES=51 DIRECTORY_ENTRIES=10
+CHECKS_TRACKED=docs/checks/alembic-upgrade.log,docs/checks/anonymous-read.log,docs/checks/clean-clone.log,docs/checks/offline-demo.log,docs/checks/pytest-full.log,docs/checks/scan-hygiene.log,docs/checks/schema-postgres.log,docs/checks/seed-demo.log,docs/checks/smoke-live.log
 ```
-注：59 为文件树条目总数，其中 49 个是文件、10 个是目录，与仓库跟踪文件数一致。
+注：61 为文件树条目总数，其中 51 个是文件、10 个是目录，与仓库跟踪文件数一致。
 
 ## 3. 源码正文（匿名读取）
 ```
@@ -29,11 +29,27 @@ ROUTER_PREFIX_FOUND=True   # 正文含 POST /api/kb/member/search
 ## 4. README 正文（匿名读取）
 ```
 GET https://api.github.com/repos/liaoyuqing/kb-member-search/contents/README.md?ref=main
-README_STATUS=200
-README_SIZE=9131 README_CHARS=6007
+CONTENTS_STATUS=200
+PATH=README.md SIZE=9131 ENCODING=base64
+DECODED_CHARS=6007
 FIRST_LINE=# 会员侧知识检索接口（S3-KB-035）
 ```
 
-## 5. 结论
-不带任何凭据的匿名请求即可读到仓库可见性、文件树、源码正文与 README 正文，仓库公开可读。
-探测环境对 raw.githubusercontent.com 直连被重置（ConnectionResetError），故本次以 contents API 的 base64 正文作为匿名读取证据；该差异只影响取证通道，不影响公开可读结论。
+## 5. 自检日志正文（匿名读取）
+```
+GET https://api.github.com/repos/liaoyuqing/kb-member-search/contents/docs/checks/smoke-live.log?ref=main
+CONTENTS_STATUS=200
+PATH=docs/checks/smoke-live.log SIZE=288 ENCODING=base64
+DECODED_CHARS=288
+LOG_FIRST_LINE=2026-12-01 04:33:58,062 INFO httpx HTTP Request: POST http://testserver/api/kb/member/search "HTTP/1.1 200 OK"
+
+GET https://api.github.com/repos/liaoyuqing/kb-member-search/contents/docs/checks/pytest-full.log?ref=main
+CONTENTS_STATUS=200
+PATH=docs/checks/pytest-full.log SIZE=851 ENCODING=base64
+DECODED_CHARS=851
+LOG_FIRST_LINE=C:\Users\Administrator\.venvs\hf-bgm\Lib\site-packages\pytest_asyncio\plugin.py:306: PytestDeprecationWarning: The configuration option "asyncio_default_fixture_loop_scope" is unset.
+```
+
+## 6. 结论
+不带任何凭据的匿名请求即可读到仓库可见性、文件树、源码正文、README 正文与 `docs/checks/` 下自检日志的正文，仓库公开可读。
+取证通道说明：探测环境对 raw.githubusercontent.com 的直连被重置（ConnectionResetError），故本轮以 contents API 的 base64 正文作为匿名读取证据；该差异只影响取证通道，不影响公开可读结论。
